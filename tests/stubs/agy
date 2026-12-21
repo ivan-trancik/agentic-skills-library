@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Stands in for agy, the Antigravity CLI, in tests/check.sh: records its
-# arguments, the folder it ran in, the files there and whether its stdin was
-# closed, and prints a stream shaped like `--output-format stream-json`,
-# without calling a model. It opens every file in its folder.
+# arguments, the folder it ran in, the files there, its temporary folder and
+# whether its stdin was closed, and prints a stream shaped like
+# `--output-format stream-json`, without calling a model. It opens every file
+# in its folder.
 #
 #   STUB_RECORD     folder where each call's arguments are saved, NUL-separated
 #   STUB_REPLY      the answer; empty means none
@@ -20,6 +21,7 @@ while [ -e "$STUB_RECORD/agy.$n" ]; do n=$((n + 1)); done
 printf '%s\0' "$@" > "$STUB_RECORD/agy.$n"
 pwd > "$STUB_RECORD/agy.$n.cwd"
 ls -A > "$STUB_RECORD/agy.$n.files"
+printf '%s' "${TMPDIR:-}" > "$STUB_RECORD/agy.$n.tmpdir"
 # closed: at its end at once; open: nothing to read within a second; data: something to read.
 # bash 3.2's read -t can't tell the first two apart.
 perl -MIO::Select -e 'if (IO::Select->new(\*STDIN)->can_read(1)) { print sysread(STDIN, my $b, 1) ? "data" : "closed" }

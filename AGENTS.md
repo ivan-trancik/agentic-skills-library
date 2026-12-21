@@ -8,7 +8,7 @@ Run `tests/check.sh`. It is free, offline and takes seconds, and it also runs in
 
 `tests/validate.sh` runs Codex's skill validator and the Agent Skills reference validator through `uv`, at pinned versions. Run it after changing a skill's front matter. Its first run downloads the validators, and it can't run inside Codex's sandbox.
 
-`tests/live.sh` runs the real reviewers against throwaway repositories and costs about ten model launches. Run it by hand after changing `reviewer.sh` or how a skill is invoked; `tests/live.sh <section>` runs only the sections named. Its `gemini` section runs Argon three times and needs `agy` signed in; run it after changing `ask.sh`. It is not a routine check.
+`tests/live.sh` runs the real reviewers against throwaway repositories and costs about ten model launches. Run it by hand after changing `reviewer.sh` or how a skill is invoked; `tests/live.sh <section>` runs only the sections named. Its `gemini` section runs Gemini four times and needs `agy` signed in and ffmpeg; run it after changing `ask.sh`. It is not a routine check.
 
 ## Conventions
 

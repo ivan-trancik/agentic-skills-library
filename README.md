@@ -6,7 +6,7 @@ Skills for coding agents, shared by Claude Code and OpenAI Codex, installed once
 
 An agent should not grade its own work. The skills here make the two harnesses check each other: whichever one builds, the other reviews the plan before any code is written, the screenshots after a page changes, and the diff before the commit. The reviewer runs headless from the command line, reports only must-fix findings, and may not change the work. The user stays the judge of plans and designs. The code review loop runs without supervision and ends in a commit, never a push.
 
-One skill reaches past the two harnesses. `ask-gemini` gives Gemini 4 Argon, a third model family, the jobs a Perplexity model council assigned it in November 2026: watching video and listening to audio, an independent second opinion on a decision that is costly to reverse, and, through the user, searching Gmail and Drive or asking a Gemini Notebook. Planning, coding and reviews stay with Claude and Codex.
+One skill reaches past the two harnesses. `ask-gemini` gives Gemini, a third model family, the jobs a Perplexity model council assigned it in November 2026: watching video and listening to audio, an independent second opinion on a decision that is costly to reverse, and, through the user, searching Gmail and Drive or asking a Gemini Notebook. Planning, coding and reviews stay with Claude and Codex.
 
 The library stays small on purpose: seven skills, one installer, one instruction block and their checks, all readable in one sitting.
 
@@ -29,6 +29,8 @@ In November 2026 `ask-gemini` added Gemini 4 Argon as a specialist, run headless
 
 On 24 November 2026 Claude Code 2.1.331 began bundling a `/ship` command of its own, which a user skill of that name can't override: Claude Code skips the skill and says so at startup. The built-in pushes, opens a pull request and watches it, but never merges, so `ship` became `land`, and the installer removes the old installed copy.
 
+In December 2026 Google retired Gemini 4 Argon, and `agy` 1.6.1 no longer offers it, so `ask-gemini` now runs Gemini Carbon, the replacement Google names, and its text says Gemini rather than a model's name. Fixing that uncovered a second problem: since 1.5.7 `agy` starts headless runs in auto mode, which reads files outside the workspace without asking, and the live test's checks on Gemini's folder had passed only because Argon never started. `ask.sh` now pins the default mode and hands `agy` the throwaway folder as its temporary folder, and each of those checks needs proof that Gemini tried and was refused.
+
 ## The skills
 
 | Skill | What it does |
@@ -39,7 +41,7 @@ On 24 November 2026 Claude Code 2.1.331 began bundling a `/ship` command of its 
 | `save-review` | The reviewer writes its findings to `.local/review.md` for another agent |
 | `apply-review` | The builder fixes the findings it agrees with and asks the user about the rest |
 | `land` | Checks, commit, take in the default branch, push, pull request, squash-merge; only when the user calls it by name |
-| `ask-gemini` | Gemini 4 Argon watches a video, listens to audio or gives an independent second opinion; for Gmail, Drive and a Gemini Notebook, a prompt the user runs in Google's apps |
+| `ask-gemini` | Gemini watches a video, listens to audio or gives an independent second opinion; for Gmail, Drive and a Gemini Notebook, a prompt the user runs in Google's apps |
 
 `instructions/` holds the default sequence for any task that adds or changes behaviour: plan, plan review, the user's go-ahead, build and the project's checks, design review where a page changed, the user's feedback, the code review loop, commit. Shipping only when the user calls `land` by name: `/land` in Claude Code, `$land` in Codex. Claude Code's own `/ship` is a different command: it pushes, opens a pull request and watches it, but never merges.
 
@@ -69,7 +71,7 @@ Both locations are needed. Claude Code does not read `~/.agents/skills` itself b
 - An `AGENTS.md` that says how to run its checks, such as tests and a typecheck. The skills refer to "the project's checks" and look there. Claude Code reads a project `AGENTS.md` natively since version 2.1.277 when there is no `CLAUDE.md`; a `CLAUDE.md` containing `@AGENTS.md` still works.
 - A GitHub remote, for `land`.
 - Google Chrome and Node.js, for `review-design`. Its scripts fetch Playwright 1.63.0 and Lighthouse 13.5.0 through `npx` on first use and drive the installed Chrome, so no browser is downloaded.
-- `agy`, the Antigravity CLI, signed in with a paid Google AI Pro account, for `ask-gemini`, and ffmpeg for its frame checks. Its runs count against the plan's weekly Argon allowance, whose size Google doesn't publish.
+- `agy`, the Antigravity CLI, signed in with a paid Google AI Pro account, for `ask-gemini`, and ffmpeg for its frame checks. Its runs count against the plan's allowance for Gemini models, a weekly limit and a five-hour one, which `agy usage` shows as percentages; Google doesn't publish their size.
 
 Working files go in `.local/` in the project. The scripts add `.local/` to the repo's local git exclude list if the project doesn't ignore it.
 
@@ -87,17 +89,21 @@ Working files go in `.local/` in the project. The scripts add `.local/` to the r
 
 ## How Gemini is run
 
-`skills/ask-gemini/scripts/ask.sh` runs Gemini 4 Argon with `agy -p` on the user's Google AI Pro plan, whichever agent builds. It writes Argon's answer only when the run succeeded and Argon opened every file it was given.
+`skills/ask-gemini/scripts/ask.sh` runs Gemini with `agy -p` on the user's Google AI Pro plan, whichever agent builds. It writes Gemini's answer only when the run succeeded and Gemini opened every file it was given.
 
-- Argon works in a throwaway folder under `/tmp` that holds copies of the files and nothing else. On APFS the copies are clones, so a long video costs nothing to copy.
-- The session's `--settings` deny every file write, command, URL fetch and MCP call, and every read under `/Users`, `/Volumes` and the home folder. They also pin the `request-review` mode, in which headless `agy` refuses anything it would have to ask about, such as a read outside its folder. Such a refusal ends the turn without an answer. Web search stays open.
-- In a test on `agy` 1.4.12, the deny rules held with `toolPermission` set to `always-proceed`, but that setting let a read outside the folder through. Whether a session setting beats the global file is untested, so `ask.sh` won't run while `~/.gemini/antigravity-cli/settings.json` says `always-proceed`.
-- The stream shows every file Argon opened, with its path, and a file it didn't open fails the run.
+- Gemini works in a throwaway folder under `/tmp` that holds copies of the files and nothing else. On APFS the copies are clones, so a long video costs nothing to copy.
+- The session's `--settings` deny every file write, command, URL fetch and MCP call, and every read under `/Users`, `/Volumes` and the home folder. They also pin the default agent mode and the `request-review` permission, in which headless `agy` refuses anything it would have to ask about, such as a read outside its folder. Such a refusal ends the turn without an answer. Web search stays open.
+- The mode needs its own pin. Since `agy` 1.5.7 a headless run starts in auto mode unless `agentMode` is set, and since 1.5.14 auto mode reads files outside the workspace without asking. In a test on 1.6.1 without the pin, Gemini quoted `/etc/shells` and a file in another folder under `/tmp`. With `agentMode` set to the empty string, which is the default mode, both reads were refused.
+- Even in the default mode `agy` reads its temporary folder, `$TMPDIR`, without asking. `ask.sh` runs it with `TMPDIR` set to the throwaway folder, and in the same test a read in the user's own temporary folder was then refused like any other.
+- In a test on `agy` 1.4.12, the deny rules held with `toolPermission` set to `always-proceed`, but that setting let a read outside the folder through. Whether a session setting beats the global file is untested, so `ask.sh` won't run while `~/.gemini/antigravity-cli/settings.json` says `always-proceed` or sets `agentMode` to `auto`. With that key removed, `agy` still starts the user's own sessions in auto mode.
+- The stream shows every file Gemini opened, with its path, and a file it didn't open fails the run.
 - `GEMINI_TIMEOUT`, 480 seconds by default, is the deadline. `agy`'s own `--print-timeout` ends 30 seconds sooner, so a slow answer comes back marked as cut off. Each run leaves a record beside its answer: the model, seconds, status, tokens and conversation.
-- `GEMINI_MODEL` overrides the model, which is `gemini-4-argon-medium` for video and audio and `gemini-4-argon-high` for second opinions. In one test, a minute of video with sound took about 8,000 input tokens.
-- `agy` samples video at about one frame a second and has no setting to change that. For a fast moment, the skill cuts a few seconds and slows them down with ffmpeg, so that Argon sees more frames for each real second. In a test with two 0.3-second flashes, Argon could place each only within two seconds at normal speed, and within a quarter of a second once the part was slowed four times.
+- The models are two pins at the top of `ask.sh`: `gemini-4-carbon-medium` for video and audio and `gemini-4-carbon-high` for second opinions. Carbon is the replacement Google names for Gemini 4 Argon, which it retired in December 2026. `GEMINI_MODEL` overrides the pins with any model that `agy models` lists. In one test, a minute of video with sound took about 8,000 input tokens.
+- Gemini reads video at about one frame a second. On `agy` 1.4.12 no setting changed that. On 1.6.1 the model itself passes a frame rate and a time range to its file reader: in the tests it read each clip at one frame a second, and in some runs went over the clip or a part of it again at five or ten.
+- The skill doesn't rely on those higher rates yet, and the media prompt still tells Gemini that it sees one frame a second. A prompt that mentioned higher rates was tried on 1.6.1. Of its three runs on a 12-second clip, one took 73 seconds over seven reads, and one asked for a range that starts at the clip's end, which Google rejects as empty media, so the run ended in an error. With the prompt as it is, three runs of three answered within 20 seconds.
+- For a fast moment, the skill cuts a few seconds and slows them down with ffmpeg, so that Gemini sees more frames for each real second. In a test on 1.4.12 with two 0.3-second flashes, Argon could place each only within two seconds at normal speed, and within a quarter of a second once the part was slowed four times.
 - From Codex, `ask.sh` runs inside the `workspace-write` sandbox when that sandbox has network access, and outside it otherwise. The sign-in in the keychain works from inside.
-- `agy` updates itself whenever it runs, even for `--version`, so its version moves on its own. `tests/live.sh gemini` checks the behaviour above against whatever version is installed.
+- `agy` updates itself whenever it runs, even for `--version`, so its version moves on its own, and so does the list of models it offers. `tests/live.sh gemini` checks the behaviour above against whatever version is installed: that `agy models` lists the pinned models, and that Gemini tried each wall and was refused, which a run that never starts can't show.
 
 ## The review log
 
@@ -111,7 +117,7 @@ jq -s 'map(select(.round > 1)) | {later_findings: (map(.reported) | add), in_pre
 jq -s 'group_by(.strength) | map({strength: .[0].strength, rounds: length, reported: (map(.reported) | add), accepted: (map(.accepted) | add)})' "$log"   # by strength
 ```
 
-`ask-gemini` keeps a log of its own beside it, `ask-gemini.jsonl`, with one line per job: the job, whether Argon ran headless or in Google's app, whether it found something the builder had missed, and how many of its claims had to be corrected. After a month, that shows whether Argon earns its place:
+`ask-gemini` keeps a log of its own beside it, `ask-gemini.jsonl`, with one line per job: the job, whether Gemini ran headless or in Google's app, whether it found something the builder had missed, and how many of its claims had to be corrected. After a month, that shows whether Gemini earns its place:
 
 ```bash
 jq -s 'group_by(.job) | map({job: .[0].job, uses: length, added: (map(select(.added)) | length),

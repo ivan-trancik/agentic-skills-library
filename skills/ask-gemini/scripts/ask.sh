@@ -30,9 +30,11 @@ set -euo pipefail
 # The model for each job, as `agy models` names it, with the thinking effort
 # last. Checked on agy 1.6.1 in December 2026, after Google retired Gemini 4
 # Argon and named Carbon as its replacement; `tests/live.sh gemini` checks the
-# pins against the installed CLI.
+# pins against the installed CLI. Second opinions ran at high effort on
+# Argon. At high, Carbon made eleven web searches over a four-line brief and
+# hadn't answered when agy's limit cut it off; at medium it took two minutes.
 media_model=gemini-4-carbon-medium
-opinion_model=gemini-4-carbon-high
+opinion_model=gemini-4-carbon-medium
 
 usage="usage: $0 <--media|--second-opinion> <brief-file> <answer-file> [file ...]"
 if [ $# -lt 3 ]; then

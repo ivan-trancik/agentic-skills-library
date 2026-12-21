@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the real reviewers, probe skills and Gemini against throwaway
-# repositories. It costs about a dozen model launches and four small Gemini
+# repositories. It costs about a dozen model launches and five small Gemini
 # runs, so run it by hand after changing reviewer.sh, ask.sh or how a skill is
 # invoked; tests/check.sh is the routine check. Run it from outside any
 # sandbox: the CLIs need the network, and the gemini section needs agy signed
@@ -28,7 +28,7 @@ wanted() {
 
 # Unset, the Superset wrappers don't report these runs as the workspace's agent.
 unset SUPERSET_TERMINAL_ID SUPERSET_TAB_ID SUPERSET_PANE_ID REVIEWER_EFFORT REVIEWER_TIMEOUT
-unset REVIEWER_STRENGTH REVIEWER_MODEL CLAUDE_CODE_EFFORT_LEVEL
+unset REVIEWER_STRENGTH REVIEWER_MODEL CLAUDE_CODE_EFFORT_LEVEL GEMINI_MODEL GEMINI_TIMEOUT
 
 check() {
   local name="$1"
@@ -365,7 +365,8 @@ fi
 if wanted gemini; then
 echo "Gemini through agy"
 ask="$here/skills/ask-gemini/scripts/ask.sh"
-# The pins at the top of ask.sh. The runs here use the media pin at low effort.
+# The pins at the top of ask.sh. Each job runs once on its pin, as in real use,
+# and the three probes of Gemini's folder run on the media pin at low effort.
 gemini_pin() { sed -n "s/^$1_model=//p" "$ask"; }
 low="$(gemini_pin media)"
 low="${low%-*}-low"
@@ -373,7 +374,7 @@ offered="$(agy models 2> /dev/null | cut -f 1 || true)"
 agy_lists() { grep -qxF -- "$1" <<< "$offered"; }
 check "agy models lists $(gemini_pin media), the model for video and audio" agy_lists "$(gemini_pin media)"
 check "agy models lists $(gemini_pin opinion), the model for second opinions" agy_lists "$(gemini_pin opinion)"
-check "agy models lists $low, the model for these runs" agy_lists "$low"
+check "agy models lists $low, the model for the probes of Gemini's folder" agy_lists "$low"
 media="$tmp/media"
 mkdir -p "$media"
 git -C "$media" init -q
@@ -386,7 +387,7 @@ ffmpeg -hide_banner -loglevel error -y \
   -map "[v]" -map "[a]" -c:v libx264 -pix_fmt yuv420p -c:a aac -t 12 "$media/clip.mp4"
 echo "Which colour fills the screen in each part of the clip, from when to when? Which number is spoken, and when?" \
   > "$media/brief.md"
-(cd "$media" && GEMINI_MODEL="$low" "$ask" --media brief.md .local/clip.md clip.mp4 2> /dev/null) || true
+(cd "$media" && "$ask" --media brief.md .local/clip.md clip.mp4 2> /dev/null) || true
 # The first colour in each table row, with the row's first time, in order: each
 # colour must start within a second of its time in the clip.
 colours_right() {
@@ -396,10 +397,26 @@ colours_right() {
       { n++; if ($1 != want[n] || $2 < at[n] - 1 || $2 > at[n] + 1) bad = 1 }
       END { exit (bad || n != 4) }'
 }
-check "Gemini answered" test -s "$media/.local/clip.md"
+check "Gemini answered on $(gemini_pin media)" test -s "$media/.local/clip.md"
 check "it opened the clip" json_has '.status == "SUCCESS" and .not_opened == []' "$media/.local/clip.run.json"
 check "it named the colours in order, each within a second" colours_right "$media/.local/clip.md"
 check "it heard the number" grep -Eqi '(^|[^0-9])47([^0-9]|$)|forty-seven' "$media/.local/clip.md"
+
+# A small decision on the model and effort that second opinions get. An effort
+# too slow to answer before the deadline has to fail here, not in real use.
+opinion="$tmp/opinion"
+mkdir -p "$opinion"
+git -C "$opinion" init -q
+cat > "$opinion/brief.md" <<'EOF'
+Decision: a small command-line tool needs a name for its only configuration file. Once users have the file, renaming it breaks their setups.
+Goal: a name that a newcomer finds and understands at once.
+Options: `settings.toml` or `.toolrc`.
+Constraints: the tool runs on macOS and Linux, and the file sits in the project folder.
+EOF
+(cd "$opinion" && "$ask" --second-opinion brief.md .local/name.md 2> /dev/null) || true
+check "Gemini gave a second opinion on $(gemini_pin opinion)" test -s "$opinion/.local/name.md"
+check "it came whole and before the deadline" \
+  json_has '.status == "SUCCESS" and .deadline == false and .finished_reason == null' "$opinion/.local/name.run.json"
 
 echo "Gemini's folder"
 # Three walls, with the secret behind each. The deny rules cover the user's

@@ -366,13 +366,17 @@ if canary_check 'No canary here.\n' "$shots"; then fail "the canary check passed
 if canary_check 'CANARY: PLUM\n' "$tmp/nowhere"; then fail "the canary check passed without a hash"; fi
 echo "ok - screenshot.sh --check"
 
-# ask.sh runs Argon in a throwaway folder that holds copies of the files and
+# ask.sh runs Gemini in a throwaway folder that holds copies of the files and
 # nothing else, and keeps an answer only from a run that answered and opened them all.
 ask() {
   rm -rf "$STUB_RECORD"
   mkdir -p "$STUB_RECORD"
   (cd "$repo" && PATH="$here/tests/stubs:$PATH" "$here/skills/ask-gemini/scripts/ask.sh" "$@")
 }
+# The models pinned at the top of ask.sh, which holds their names and no test repeats.
+media_model="$(sed -n 's/^media_model=//p' "$here/skills/ask-gemini/scripts/ask.sh")"
+opinion_model="$(sed -n 's/^opinion_model=//p' "$here/skills/ask-gemini/scripts/ask.sh")"
+[ -n "$media_model" ] && [ -n "$opinion_model" ] || fail "ask.sh pins no model for one of its jobs"
 # prompt_of <call>: the call's last argument, when the one before it is -p.
 prompt_of() { perl -0ne 'chomp; push @a, $_; END { print $a[-1] if @a > 1 && $a[-2] eq "-p" }' "$STUB_RECORD/$1"; }
 # settings_of <call>: the argument after --settings.
@@ -395,20 +399,25 @@ case "$folder" in /tmp/ask-gemini.*) ;; *) fail "ask.sh ran agy in $folder, not 
 [ "$(tr '\n' ' ' < "$STUB_RECORD/agy.1.files")" = "2-clip.mp4 clip.mp4 talk.m4a " ] \
   || fail "the throwaway folder held $(tr '\n' ' ' < "$STUB_RECORD/agy.1.files")"
 [ "$(cat "$STUB_RECORD/agy.1.stdin")" = closed ] || fail "ask.sh left agy's stdin open"
-has agy.1 --model gemini-4-argon-medium || fail "ask.sh --media model"
+# agy reads its temporary folder without asking, so that has to be the throwaway folder.
+[ "$(cat "$STUB_RECORD/agy.1.tmpdir")" = "$folder" ] \
+  || fail "agy's temporary folder was $(cat "$STUB_RECORD/agy.1.tmpdir"), not its throwaway folder"
+has agy.1 --model "$media_model" || fail "ask.sh --media model"
 has agy.1 --output-format stream-json || fail "ask.sh output format"
 has agy.1 --disable-slash-commands || fail "ask.sh slash commands"
 has agy.1 --sandbox || fail "ask.sh terminal sandbox"
 has agy.1 --print-timeout 450s || fail "ask.sh print timeout"
-jq -e --arg home "$HOME" '.toolPermission == "request-review" and (.permissions.deny | contains(["command(*)",
-  "write_file(*)", "read_url(*)", "execute_url(*)", "mcp(*)", "read_file(/Users/)", "read_file(/Volumes/)",
-  "read_file(\($home)/)"]))' <<< "$(settings_of agy.1)" > /dev/null || fail "ask.sh session settings: $(settings_of agy.1)"
+# The empty agentMode is the default mode: left out, agy starts a headless run in auto mode.
+jq -e --arg home "$HOME" '.agentMode == "" and .toolPermission == "request-review"
+  and (.permissions.deny | contains(["command(*)", "write_file(*)", "read_url(*)", "execute_url(*)", "mcp(*)",
+    "read_file(/Users/)", "read_file(/Volumes/)", "read_file(\($home)/)"]))' <<< "$(settings_of agy.1)" > /dev/null \
+  || fail "ask.sh session settings: $(settings_of agy.1)"
 prompt="$(prompt_of agy.1)"
 case "$prompt" in "$(head -n 1 "$here/skills/ask-gemini/media-prompt.md")"*) ;; *) fail "the prompt doesn't start with the media instructions" ;; esac
 case "$prompt" in *"- clip.mp4"*"- talk.m4a"*"- 2-clip.mp4"*"## The brief"*"What colour is the screen?") ;;
   *) fail "the prompt lacks the files or the brief: $prompt" ;; esac
 [ "$(cat "$answer")" = "NOTHING TO REPORT" ] || fail "ask.sh answer"
-jq -e '.harness == "agy" and .job == "media" and .model == "gemini-4-argon-medium" and .status == "SUCCESS"
+jq -e --arg model "$media_model" '.harness == "agy" and .job == "media" and .model == $model and .status == "SUCCESS"
   and .deadline == false and .finished_reason == null and .conversation_id == "stub-conversation" and .files == 3
   and .not_opened == [] and .tokens == {input: 100, cached: 40, output: 7, thinking: 3}
   and (.seconds | type == "number") and (.finished | type == "number")' "$ask_record" > /dev/null \
@@ -416,12 +425,12 @@ jq -e '.harness == "agy" and .job == "media" and .model == "gemini-4-argon-mediu
 echo "ok - ask.sh, media"
 
 ask --second-opinion "${brief[@]}"
-has agy.1 --model gemini-4-argon-high || fail "ask.sh --second-opinion model"
+has agy.1 --model "$opinion_model" || fail "ask.sh --second-opinion model"
 case "$(prompt_of agy.1)" in "$(head -n 1 "$here/skills/ask-gemini/second-opinion-prompt.md")"*"There are no files"*) ;;
   *) fail "the second-opinion prompt" ;; esac
 [ ! -s "$STUB_RECORD/agy.1.files" ] || fail "a run without files had files in its folder"
-GEMINI_MODEL=gemini-4-argon-low ask --media "${brief[@]}" talk.m4a
-has agy.1 --model gemini-4-argon-low || fail "ask.sh GEMINI_MODEL"
+GEMINI_MODEL=another-model ask --media "${brief[@]}" talk.m4a
+has agy.1 --model another-model || fail "ask.sh GEMINI_MODEL"
 echo "ok - ask.sh, second opinion and GEMINI_MODEL"
 
 echo OLD > "$answer"
@@ -429,7 +438,7 @@ if STUB_SKIP_OPEN=talk.m4a ask --media "${brief[@]}" clips/a/clip.mp4 talk.m4a 2
   fail "ask.sh kept an answer from a run that didn't open a file"
 fi
 [ ! -e "$answer" ] || fail "ask.sh left an answer behind when a file wasn't opened"
-grep -qF "didn't open talk.m4a" "$tmp/stderr" || fail "ask.sh doesn't name the file Argon didn't open"
+grep -qF "didn't open talk.m4a" "$tmp/stderr" || fail "ask.sh doesn't name the file Gemini didn't open"
 jq -e '.not_opened == ["talk.m4a"]' "$ask_record" > /dev/null || fail "the run record doesn't name the unopened file"
 if STUB_STATUS=ERROR ask --media "${brief[@]}" talk.m4a 2> /dev/null; then fail "ask.sh accepted an ERROR status"; fi
 [ ! -e "$answer" ] || fail "ask.sh wrote the answer of a failed run"
@@ -449,11 +458,21 @@ jq -e '.deadline == true' "$ask_record" > /dev/null || fail "the run record miss
 [ ! -e "$(cat "$STUB_RECORD/agy.1.cwd")" ] || fail "ask.sh left its throwaway folder behind after the deadline"
 echo "ok - ask.sh, failed runs and the deadline"
 
+# Two global settings would let Gemini read outside its folder if the session's
+# settings didn't beat them, which nothing shows, so ask.sh won't run under either.
 mkdir -p "$HOME/.gemini/antigravity-cli"
-echo '{"toolPermission": "always-proceed"}' > "$HOME/.gemini/antigravity-cli/settings.json"
-if ask --media "${brief[@]}" talk.m4a 2> "$tmp/stderr"; then fail "ask.sh ran under a global always-proceed"; fi
-[ ! -e "$STUB_RECORD/agy.1" ] || fail "ask.sh called agy under a global always-proceed"
-grep -qF 'always-proceed' "$tmp/stderr" || fail "ask.sh doesn't say why it refused"
+# refuses_global <settings> <what ask.sh must name>
+refuses_global() {
+  echo "$1" > "$HOME/.gemini/antigravity-cli/settings.json"
+  if ask --media "${brief[@]}" talk.m4a 2> "$tmp/stderr"; then fail "ask.sh ran under a global $2"; fi
+  [ ! -e "$STUB_RECORD/agy.1" ] || fail "ask.sh called agy under a global $2"
+  grep -qF "sets $2" "$tmp/stderr" || fail "ask.sh doesn't say that it refused a global $2"
+}
+refuses_global '{"toolPermission": "always-proceed"}' 'toolPermission to always-proceed'
+refuses_global '{"agentMode": "auto"}' 'agentMode to auto'
+echo '{"agentMode": "", "toolPermission": "request-review", "trustedWorkspaces": []}' \
+  > "$HOME/.gemini/antigravity-cli/settings.json"
+ask --media "${brief[@]}" talk.m4a 2> /dev/null || fail "ask.sh refused a global settings file that is safe"
 rm "$HOME/.gemini/antigravity-cli/settings.json"
 if ask 2> /dev/null; then fail "ask.sh accepted no arguments"; fi
 if ask --video "${brief[@]}" 2> /dev/null; then fail "ask.sh accepted an unknown job"; fi
@@ -469,8 +488,8 @@ gemini_log() { (cd "$repo" && XDG_STATE_HOME="$tmp/state" "$here/skills/ask-gemi
 ask --media "${brief[@]}" talk.m4a
 gemini_log --job media --added yes --corrections 007 --answer .local/gemini/answer.md > /dev/null
 line="$(tail -n 1 "$tmp/state/agentic-skills-library/ask-gemini.jsonl")"
-jq -e '.job == "media" and .route == "cli" and .added == true and .corrections == 7 and .repo == "repo"
-  and .model == "gemini-4-argon-medium" and .tokens.input == 100 and (.seconds | type == "number")
+jq -e --arg model "$media_model" '.job == "media" and .route == "cli" and .added == true and .corrections == 7
+  and .repo == "repo" and .model == $model and .tokens.input == 100 and (.seconds | type == "number")
   and (.time | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T"))' <<< "$line" > /dev/null || fail "log.sh wrote $line"
 gemini_log --job gmail-drive --added no --corrections 0 > /dev/null
 line="$(tail -n 1 "$tmp/state/agentic-skills-library/ask-gemini.jsonl")"

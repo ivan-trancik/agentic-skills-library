@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Appends one line about a Gemini job to a log that outlives the workspace:
-# the time, the repository and branch, the job, whether Argon ran headless
+# the time, the repository and branch, the job, whether Gemini ran headless
 # ("cli") or in Google's app ("app"), whether it found something the builder
 # had missed, and how many of its claims had to be corrected. Pass the answer
 # file of a headless run, and the line also takes the model, seconds and
 # tokens from the run's record next to it. A month of these lines shows
-# whether Argon earns its place. The log is
+# whether Gemini earns its place. The log is
 # ${XDG_STATE_HOME:-~/.local/state}/agentic-skills-library/ask-gemini.jsonl.
 #
 #   log.sh --job <media|second-opinion|gmail-drive|notebook> --added <yes|no> --corrections N [--answer <file>]

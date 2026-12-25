@@ -8,10 +8,10 @@
 # whether Gemini earns its place. The log is
 # ${XDG_STATE_HOME:-~/.local/state}/agentic-skills-library/ask-gemini.jsonl.
 #
-#   log.sh --job <media|second-opinion|gmail-drive|notebook> --added <yes|no> --corrections N [--answer <file>]
+#   log.sh --job <media|second-opinion|review|gmail-drive|notebook> --added <yes|no> --corrections N [--answer <file>]
 set -euo pipefail
 
-usage="usage: $0 --job <media|second-opinion|gmail-drive|notebook> --added <yes|no> --corrections N [--answer <file>]"
+usage="usage: $0 --job <media|second-opinion|review|gmail-drive|notebook> --added <yes|no> --corrections N [--answer <file>]"
 job="" added="" corrections="" answer=""
 while [ $# -gt 0 ]; do
   if [ $# -lt 2 ]; then echo "$usage" >&2; exit 2; fi
@@ -24,7 +24,7 @@ while [ $# -gt 0 ]; do
   esac
   shift 2
 done
-case "$job" in media|second-opinion|gmail-drive|notebook) ;; *) echo "$usage" >&2; exit 2 ;; esac
+case "$job" in media|second-opinion|review|gmail-drive|notebook) ;; *) echo "$usage" >&2; exit 2 ;; esac
 case "$added" in yes) added=true ;; no) added=false ;; *) echo "$usage" >&2; exit 2 ;; esac
 case "$corrections" in ''|*[!0-9]*) echo "$usage" >&2; exit 2 ;; esac
 corrections=$((10#$corrections))

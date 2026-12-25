@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Runs the two skill validators on every skill: Codex's quick_validate.py and
-# the Agent Skills reference validator. Both come through uv at pinned
-# versions, so the first run downloads them and the checks in tests/check.sh
-# stay offline. Both reject keys that only Claude Code reads, so those are
-# removed from a copy of each skill first.
+# Runs the two skill validators on every skill, the claude.ai upload under
+# claude-ai/ included: Codex's quick_validate.py and the Agent Skills
+# reference validator. Both come through uv at pinned versions, so the first
+# run downloads them and the checks in tests/check.sh stay offline. Both
+# reject keys that only Claude Code reads, so those are removed from a copy
+# of each skill first.
 #
 #   tests/validate.sh
 set -euo pipefail
@@ -18,7 +19,7 @@ fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 status=0
-for src in skills/*/; do
+for src in skills/*/ claude-ai/*/; do
   name="$(basename "$src")"
   cp -RL "$src" "$tmp/$name"
   awk '/^---$/ { fence++; print; next } fence == 1 && /^disable-model-invocation:/ { next } { print }' \

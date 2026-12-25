@@ -5,7 +5,17 @@
 #
 #   ./install.sh              install or update everything
 #   ./install.sh --check      report whether the installed copies match this repository
+#   ./install.sh --zip        refresh the rubric in both generated files and build
+#                             claude-ai/project-review.zip for the manual upload
 #   ./install.sh --uninstall  remove exactly what this script installed
+#
+# The audit rubric lives once, in skills/review-instructions/rubric.md. --zip
+# splices it between the rubric markers in review-instructions' reviewer
+# prompt and project-review's SKILL.md, stamps the latter with the rubric's
+# content hash, and zips the one artifact this script cannot install: the
+# project-review skill, which the user uploads to claude.ai by hand. --check
+# reports when either generated file no longer matches the rubric, and notes
+# when the zip is missing or older than what it should hold.
 #
 # Ownership: every installed copy carries a marker naming the commit it came
 # from. Install refuses to replace a same-name skill that has no marker, and
@@ -32,6 +42,23 @@ codex_dir="$HOME/.codex/skills"         # also read by Codex, so a same-name ski
 instruction_files=("$HOME/.claude/CLAUDE.md" "$HOME/.codex/AGENTS.md")
 # ship became land when Claude Code 2.1.331 reserved /ship for a built-in command.
 retired_skills="ship"  # space-separated, so an empty list is safe under set -u on bash 3.2
+
+rubric="$here/skills/review-instructions/rubric.md"
+rubric_targets=("$here/skills/review-instructions/reviewer-prompt.md" "$here/claude-ai/project-review/SKILL.md")
+rubric_start="<!-- rubric:start -->"
+rubric_end="<!-- rubric:end -->"
+
+rubric_hash() { shasum "$rubric" | cut -c1-12; }
+
+# Prints a file with the block between the rubric markers replaced by
+# rubric.md, and the project-review stamp set to the rubric's hash.
+splice_rubric() {
+  awk -v s="$rubric_start" -v e="$rubric_end" -v f="$rubric" -v hash="$(rubric_hash)" '
+    $0 == s { print; while ((getline line < f) > 0) print line; close(f); skip = 1; next }
+    $0 == e { skip = 0 }
+    /<!-- project-review: rubric / { sub(/rubric [0-9a-f]+/, "rubric " hash) }
+    !skip { print }' "$1"
+}
 
 managed() { [ -f "$1/SKILL.md" ] && grep -qF "$marker_prefix" "$1/SKILL.md"; }
 
@@ -180,6 +207,18 @@ case "${1:-install}" in
         status=1
       fi
     done
+    state=current
+    for file in "${rubric_targets[@]}"; do
+      splice_rubric "$file" | cmp -s - "$file" || state="changed, run ./install.sh --zip"
+    done
+    echo "rubric in review-instructions and project-review: $state"
+    if [ "$state" != current ]; then status=1; fi
+    zipfile="$here/claude-ai/project-review.zip"
+    if [ ! -f "$zipfile" ]; then
+      echo "note: claude-ai/project-review.zip is not built; run ./install.sh --zip and upload it to claude.ai"
+    elif [ "$here/claude-ai/project-review/SKILL.md" -nt "$zipfile" ]; then
+      echo "note: claude-ai/project-review.zip is older than project-review's SKILL.md; run ./install.sh --zip and upload the new zip"
+    fi
     for file in "${instruction_files[@]}"; do
       state="$(block_state "$file")"
       echo "instruction block in $file: $state"
@@ -188,13 +227,33 @@ case "${1:-install}" in
     version_notes
     exit "$status"
     ;;
+  --zip|zip)
+    for file in "${rubric_targets[@]}"; do
+      tmp="$(mktemp)"
+      splice_rubric "$file" > "$tmp"
+      if cmp -s "$tmp" "$file"; then rm -f "$tmp"; else
+        mv "$tmp" "$file"
+        echo "refreshed ${file#"$here"/} from the rubric"
+      fi
+    done
+    stage="$(mktemp -d)"
+    mkdir "$stage/project-review"
+    cp "$here/claude-ai/project-review/SKILL.md" "$stage/project-review/SKILL.md"
+    # One fixed timestamp and no extra fields, so the same input zips to the same bytes.
+    touch -t 202601010000 "$stage/project-review" "$stage/project-review/SKILL.md"
+    rm -f "$here/claude-ai/project-review.zip"
+    (cd "$stage" && TZ=UTC zip -X -q "$here/claude-ai/project-review.zip" project-review project-review/SKILL.md)
+    rm -rf "$stage"
+    echo "built claude-ai/project-review.zip, stamped with rubric $(rubric_hash)"
+    echo "upload it by hand at claude.ai/customize/plugins, then walk claude-ai/project-review/CHECKLIST.md"
+    ;;
   --uninstall|uninstall)
     for src in "$here"/skills/*/; do uninstall_skill "${src%/}"; done
     for name in $retired_skills; do remove_retired "$name"; done
     for file in "${instruction_files[@]}"; do uninstall_block "$file"; done
     ;;
   *)
-    echo "usage: $0 [--check|--uninstall]" >&2
+    echo "usage: $0 [--check|--zip|--uninstall]" >&2
     exit 2
     ;;
 esac

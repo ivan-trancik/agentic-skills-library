@@ -2,7 +2,7 @@
 # Runs Gemini through agy, the Antigravity CLI, on a brief and the files it is
 # about, and writes Gemini's answer to a file.
 #
-#   ask.sh <--media|--second-opinion> <brief-file> <answer-file> [file ...]
+#   ask.sh <--media|--second-opinion|--review> <brief-file> <answer-file> [file ...]
 #
 # Gemini runs in a throwaway folder under /tmp that holds copies of the files
 # and nothing else. The session's settings deny every file write, command, URL
@@ -35,8 +35,9 @@ set -euo pipefail
 # hadn't answered when agy's limit cut it off; at medium it took two minutes.
 media_model=gemini-4-carbon-medium
 opinion_model=gemini-4-carbon-medium
+review_model=gemini-4-carbon-medium
 
-usage="usage: $0 <--media|--second-opinion> <brief-file> <answer-file> [file ...]"
+usage="usage: $0 <--media|--second-opinion|--review> <brief-file> <answer-file> [file ...]"
 if [ $# -lt 3 ]; then
   echo "$usage" >&2
   exit 2
@@ -44,6 +45,7 @@ fi
 case "$1" in
   --media) job=media model="${GEMINI_MODEL:-$media_model}" ;;
   --second-opinion) job=second-opinion model="${GEMINI_MODEL:-$opinion_model}" ;;
+  --review) job=review model="${GEMINI_MODEL:-$review_model}" ;;
   *) echo "$usage" >&2; exit 2 ;;
 esac
 brief="$2" out="$3"

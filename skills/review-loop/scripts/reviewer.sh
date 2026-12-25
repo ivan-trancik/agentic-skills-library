@@ -52,16 +52,19 @@ if ! [ "$timeout" -gt 0 ] 2>/dev/null; then
   exit 2
 fi
 
-# What max strength means for each harness, checked on Claude Code 2.1.318 and
-# Codex 0.166.0 in November 2026; `tests/live.sh strength` checks the pins
-# against the installed CLIs. `best` is Claude Code's alias for Fable where the
-# account has it and Opus otherwise, and `max` is an effort no settings key can
-# set. gpt-6-astra is the model `codex debug models` describes as frontier
-# intelligence for the most demanding work; its `ultra` level adds task
-# delegation, which a reviewer on a deadline can't use, so the effort is `max`.
+# What max strength means for each harness: Claude checked on Claude Code
+# 2.1.318 in November 2026, Codex on 0.180.0-alpha.5.1 on 25 December 2026;
+# `tests/live.sh strength` checks the pins against the installed CLIs. `best`
+# is Claude Code's alias for Fable where the account has it and Opus
+# otherwise, and `max` is an effort no settings key can set. gpt-6.3-astra is
+# the model `codex debug models` calls its most capable, and `max` its deepest
+# reasoning level that fits a deadline: `ultra` adds task delegation, and
+# `persistent` works to a 24-hour budget, so an eight-minute reviewer would
+# start either only to be stopped. REVIEWER_EFFORT overrides the pin where a
+# review really should run one of those.
 max_claude_model=best
 max_claude_effort=max
-max_codex_model=gpt-6-astra
+max_codex_model=gpt-6.3-astra
 max_codex_effort=max
 
 strength="${REVIEWER_STRENGTH:-default}"

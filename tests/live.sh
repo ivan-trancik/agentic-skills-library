@@ -547,8 +547,9 @@ codex_turn() {
   id="$(jq -rnR 'first(inputs | fromjson? | objects | select(.type == "thread.started") | .thread_id)' "$1")"
   file="$(find "$HOME/.codex/sessions" ${CODEX_HOME:+"$CODEX_HOME/sessions"} -name "*$id.jsonl" 2>/dev/null | sed -n 1p)"
   if [ -n "$id" ] && [ -n "$file" ]; then
+    # Codex 0.180 moved the effort from collaboration_mode.settings to the payload itself.
     jq -r 'select(.type == "turn_context") | .payload
-      | "\(.model) \(.collaboration_mode.settings.reasoning_effort // "default")"' "$file" | sed -n 1p
+      | "\(.model) \(.collaboration_mode.settings.reasoning_effort // .effort // "default")"' "$file" | sed -n 1p
   fi
 }
 echo "Reply with the single word OK." > "$tmp/ok-prompt.md"

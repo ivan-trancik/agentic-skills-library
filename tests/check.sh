@@ -186,11 +186,17 @@ echo "ok - --schema and run records"
 
 # REVIEWER_STRENGTH=max runs each reviewer on the strongest model and effort
 # its harness offers, an explicit REVIEWER_MODEL or REVIEWER_EFFORT beats the
-# pin, and the run record says what was asked for.
+# pin, and the run record says what was asked for. The pins come from the top
+# of reviewer.sh, which holds their values and no test repeats.
+pin() { sed -n "s/^max_$1=//p" "$here/skills/review-loop/scripts/reviewer.sh"; }
+for pinned in claude_model claude_effort codex_model codex_effort; do
+  [ -n "$(pin "$pinned")" ] || fail "reviewer.sh pins no max_$pinned"
+done
 REVIEWER_STRENGTH=max review codex "$tmp/prompt.md" .local/out.md
-has codex.1 -m gpt-6-astra || fail "codex max model"
-has codex.1 -c model_reasoning_effort=max || fail "codex max effort"
-jq -e '.strength == "max" and .model == "gpt-6-astra" and .effort == "max"' "$record" > /dev/null \
+has codex.1 -m "$(pin codex_model)" || fail "codex max model"
+has codex.1 -c "model_reasoning_effort=$(pin codex_effort)" || fail "codex max effort"
+jq -e --arg m "$(pin codex_model)" --arg e "$(pin codex_effort)" \
+  '.strength == "max" and .model == $m and .effort == $e' "$record" > /dev/null \
   || fail "codex max run record: $(cat "$record")"
 REVIEWER_STRENGTH=max REVIEWER_MODEL=gpt-6.1-sol REVIEWER_EFFORT=ultra review codex "$tmp/prompt.md" .local/out.md
 has codex.1 -m gpt-6.1-sol || fail "REVIEWER_MODEL doesn't beat the pin"
@@ -201,16 +207,17 @@ if mentions codex.1 model_reasoning_effort; then fail "codex effort set by REVIE
 jq -e '.strength == "default" and .model == "gpt-6.1-sol" and .effort == null' "$record" > /dev/null \
   || fail "codex run record with REVIEWER_MODEL: $(cat "$record")"
 STUB_SLEEP=30 REVIEWER_TIMEOUT=2 REVIEWER_STRENGTH=max review codex "$tmp/prompt.md" .local/out.md 2> /dev/null
-has codex.2 resume stub-thread -m gpt-6-astra -c model_reasoning_effort=medium \
+has codex.2 resume stub-thread -m "$(pin codex_model)" -c model_reasoning_effort=medium \
   || fail "codex resume at max strength doesn't keep the model and drop to medium"
 REVIEWER_STRENGTH=max review claude "$tmp/prompt.md" .local/out.md
-has claude.1 --model best || fail "claude max model"
-has claude.1 --effort max || fail "claude max effort"
+has claude.1 --model "$(pin claude_model)" || fail "claude max model"
+has claude.1 --effort "$(pin claude_effort)" || fail "claude max effort"
 has claude.1 --max-budget-usd 20 || fail "claude max budget"
 has claude.1 --settings '{"model":"opus","modelSettings":{"claude-opus-5-5":{"effortLevel":"xhigh"}}}' \
   || fail "claude max strength drops the user settings"
-[ "$(cat "$STUB_RECORD/claude.1.env")" = "CLAUDE_CODE_EFFORT_LEVEL=max" ] || fail "claude max effort not in the environment"
-jq -e '.strength == "max" and .model == "best" and .effort == "max"' "$record" > /dev/null \
+[ "$(cat "$STUB_RECORD/claude.1.env")" = "CLAUDE_CODE_EFFORT_LEVEL=$(pin claude_effort)" ] || fail "claude max effort not in the environment"
+jq -e --arg m "$(pin claude_model)" --arg e "$(pin claude_effort)" \
+  '.strength == "max" and .model == $m and .effort == $e' "$record" > /dev/null \
   || fail "claude max run record: $(cat "$record")"
 CLAUDE_CODE_EFFORT_LEVEL=low REVIEWER_EFFORT=high review claude "$tmp/prompt.md" .local/out.md
 [ "$(cat "$STUB_RECORD/claude.1.env")" = "CLAUDE_CODE_EFFORT_LEVEL=high" ] || fail "an inherited effort variable beats REVIEWER_EFFORT"

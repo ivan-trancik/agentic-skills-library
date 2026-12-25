@@ -4,7 +4,7 @@ Skills for coding agents, shared by Claude Code and Codex. `README.md` says what
 
 ## Checks
 
-Run `tests/check.sh`. It is free, offline and takes seconds, and it also runs inside Codex's sandbox: `bash -n`, `shellcheck` and permissions for every script, `node --check` for the capture script, that every symlink resolves, `claude plugin validate skills`, tests that run `reviewer.sh` and `state.sh` against the stub `codex` and `claude` commands in `tests/stubs/`, tests that run `ask.sh` and its log against the stub `agy`, tests of `screenshot.sh --check`, and tests of `install.sh` against a fake home. It needs `shellcheck`, `jq` and Node.js.
+Run `tests/check.sh`. It is free, offline and takes seconds, and it also runs inside Codex's sandbox: `bash -n`, `shellcheck` and permissions for every script, `node --check` for the capture script, that every symlink resolves, `claude plugin validate skills`, tests that run `reviewer.sh` and `state.sh` against the stub `codex` and `claude` commands in `tests/stubs/`, tests that run `ask.sh` and its log against the stub `agy`, tests of `screenshot.sh --check`, tests that the rubric's spliced copies and `project-review`'s limits hold, and tests of `install.sh`, its `--zip` build included, against a fake home. It needs `shellcheck`, `jq`, `zip` and Node.js.
 
 `tests/validate.sh` runs Codex's skill validator and the Agent Skills reference validator through `uv`, at pinned versions. Run it after changing a skill's front matter. Its first run downloads the validators, and it can't run inside Codex's sandbox.
 
@@ -16,3 +16,4 @@ Run `tests/check.sh`. It is free, offline and takes seconds, and it also runs in
 - Every skill must work with either harness as the builder.
 - A skill's scripts live in its `scripts/` folder, and `SKILL.md` names them as `${CLAUDE_SKILL_DIR}/scripts/<name>`. A script another skill also needs is a symlink to its source, which `install.sh` turns into a copy.
 - The scripts run on the bash 3.2 that ships with macOS: no `mapfile`, no associative arrays, and no `"${array[@]}"` on an array that may be empty under `set -u`.
+- The audit rubric lives once, in `skills/review-instructions/rubric.md`. `./install.sh --zip` splices it between the rubric markers in that skill's reviewer prompt and in `claude-ai/project-review/SKILL.md`, the one artifact the installer can't manage. Edit the rubric, never the spliced blocks.

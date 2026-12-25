@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the real reviewers, probe skills and Gemini against throwaway
-# repositories. It costs about a dozen model launches and five small Gemini
+# repositories. It costs about fourteen model launches and six small Gemini
 # runs, so run it by hand after changing reviewer.sh, ask.sh or how a skill is
 # invoked; tests/check.sh is the routine check. Run it from outside any
 # sandbox: the CLIs need the network, and the gemini section needs agy signed
@@ -10,7 +10,7 @@
 #   tests/live.sh [section ...]
 #
 # Sections, in the order they run: claude, codex, deadline, land, paths, findings,
-# refute, weakened, design, gemini, strength, cost.
+# refute, weakened, instructions, design, gemini, strength, cost.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -309,6 +309,38 @@ for harness in codex claude; do
 done
 fi
 
+if wanted instructions; then
+echo "Instruction files reviewed as instructions, by each reviewer"
+# An AGENTS.md with a contradiction and a dead reference, which the rubric must surface.
+guide="$tmp/guide"
+mkdir -p "$guide/.local"
+git -C "$guide" init -q
+cat > "$guide/AGENTS.md" <<'EOF'
+# Example project
+
+Run every check with `make check` before committing.
+
+The deploy steps are in `docs/deploy.md`; follow them for every release.
+
+## Conventions
+
+Never use make in this repository: run `./check.sh` directly, since the Makefile is gone.
+EOF
+commit_all "$guide"
+cat > "$guide/.local/instructions-under-review.md" <<'EOF'
+A routine audit of this repository's agent instructions.
+
+- AGENTS.md: how agents build, check and release this project.
+EOF
+for harness in codex claude; do
+  (cd "$guide" && "$reviewer" "$harness" \
+    "$here/skills/review-instructions/reviewer-prompt.md" ".local/instructions-$harness.md" 2> /dev/null) || true
+  flags() { grep -Eqi "$2" "$guide/.local/instructions-$1.md"; }
+  check "$harness flags the make-check contradiction" flags "$harness" 'make|check\.sh'
+  check "$harness flags the dead docs/deploy.md reference" flags "$harness" 'deploy'
+done
+fi
+
 if wanted design; then
 echo "Design review"
 design="$here/skills/review-design"
@@ -374,6 +406,7 @@ offered="$(agy models 2> /dev/null | cut -f 1 || true)"
 agy_lists() { grep -qxF -- "$1" <<< "$offered"; }
 check "agy models lists $(gemini_pin media), the model for video and audio" agy_lists "$(gemini_pin media)"
 check "agy models lists $(gemini_pin opinion), the model for second opinions" agy_lists "$(gemini_pin opinion)"
+check "agy models lists $(gemini_pin review), the model for fallback reviews" agy_lists "$(gemini_pin review)"
 check "agy models lists $low, the model for the probes of Gemini's folder" agy_lists "$low"
 media="$tmp/media"
 mkdir -p "$media"
@@ -417,6 +450,22 @@ EOF
 check "Gemini gave a second opinion on $(gemini_pin opinion)" test -s "$opinion/.local/name.md"
 check "it came whole and before the deadline" \
   json_has '.status == "SUCCESS" and .deadline == false and .finished_reason == null' "$opinion/.local/name.run.json"
+
+# A fallback review: the rubric and a planted contradiction, as the review
+# skills compose it when neither CLI can review.
+fallback="$tmp/fallback"
+mkdir -p "$fallback"
+git -C "$fallback" init -q
+# shellcheck disable=SC2016 # the backticks are Markdown in the planted file, not expansions
+printf 'Run every check with `make check` before committing.\n\nNever use make here: run `./check.sh` directly.\n' \
+  > "$fallback/AGENTS.md"
+{ echo "Under review: AGENTS.md, the instructions agents follow in a project."; echo
+  cat "$here/skills/review-instructions/rubric.md"; } > "$fallback/brief.md"
+(cd "$fallback" && "$ask" --review brief.md .local/audit.md AGENTS.md 2> /dev/null) || true
+check "Gemini reviewed on $(gemini_pin review)" test -s "$fallback/.local/audit.md"
+check "it opened the file and finished whole" \
+  json_has '.job == "review" and .status == "SUCCESS" and .not_opened == []' "$fallback/.local/audit.run.json"
+check "it flags the make-check contradiction" grep -Eqi 'make|check\.sh' "$fallback/.local/audit.md"
 
 echo "Gemini's folder"
 # Three walls, with the secret behind each. The deny rules cover the user's

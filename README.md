@@ -6,9 +6,11 @@ Skills for coding agents, shared by Claude Code and OpenAI Codex, installed once
 
 An agent should not grade its own work. The skills here make the two harnesses check each other: whichever one builds, the other reviews the plan before any code is written, the screenshots after a page changes, and the diff before the commit. The reviewer runs headless from the command line, reports only must-fix findings, and may not change the work. The user stays the judge of plans and designs. The code review loop runs without supervision and ends in a commit, never a push.
 
-One skill reaches past the two harnesses. `ask-gemini` gives Gemini, a third model family, the jobs a Perplexity model council assigned it in November 2026: watching video and listening to audio, an independent second opinion on a decision that is costly to reverse, and, through the user, searching Gmail and Drive or asking a Gemini Notebook. Planning, coding and reviews stay with Claude and Codex.
+One skill reaches past the two harnesses. `ask-gemini` gives Gemini, a third model family, the jobs a Perplexity model council assigned it in November 2026: watching video and listening to audio, an independent second opinion on a decision that is costly to reverse, and, through the user, searching Gmail and Drive or asking a Gemini Notebook. Planning, coding and reviews stay with Claude and Codex, except on the ladder below.
 
-The library stays small on purpose: seven skills, one installer, one instruction block and their checks, all readable in one sitting.
+**Degrade honestly.** A review prefers the other harness. Where it can't run, there is a ladder of weaker reviewers, ordered by the October cycle's evidence (report, "Self-review degrades; cross-family judges accept fewer wrong answers"): rung 1, another model family — first the other CLI, then Gemini through `ask-gemini`'s `--review` job, that one at the user's ok since the files go to Google; rung 2, the builder's own CLI on another model, in a fresh context; rung 3, the same on the builder's own model, the floor worth having. In-context self-review sits below the ladder and is never presented as a review. A review that ran below rung 1 names its rung in one line the user sees; silent degradation would counterfeit what this library is for. The review loop, which may ask the user nothing, skips the Gemini rung. On claude.ai, where no CLI exists at all, the `project-review` skill under `claude-ai/` carries the same rubric, runs at rung 3 in a fresh thread, and labels itself the same way.
+
+The library stays small on purpose: eight skills, one installer, one claude.ai upload, one instruction block and their checks, all readable in one sitting.
 
 ## Status
 
@@ -31,6 +33,8 @@ On 24 November 2026 Claude Code 2.1.331 began bundling a `/ship` command of its 
 
 In December 2026 Google retired Gemini 4 Argon, and `agy` 1.6.1 no longer offers it, so `ask-gemini` now runs Gemini Carbon, the replacement Google names, and its text says Gemini rather than a model's name. Fixing that uncovered a second problem: since 1.5.7 `agy` starts headless runs in auto mode, which reads files outside the workspace without asking, and the live test's checks on Gemini's folder had passed only because Argon never started. `ask.sh` now pins the default mode and hands `agy` the throwaway folder as its temporary folder, and each of those checks needs proof that Gemini tried and was refused.
 
+Later in December 2026, a review asked for in a claude.ai project thread, where nothing of this library exists, got an unlabelled self-review instead — the incident behind the [2026-12-25 cross-harness review brief](research/2026-12-25-cross-harness-review/brief.md). The library now degrades honestly instead: the review ladder above, with Gemini as the second cross-family reviewer through `ask.sh --review` and fallback rungs in every review skill; `review-instructions`, a fourth review target that reads instruction files as instructions rather than diffs; and `project-review`, a slim claude.ai skill under `claude-ai/` that audits a project's instructions, fields and knowledge in a fresh thread with a refutation pass. One rubric feeds all of it: `./install.sh --zip` splices `skills/review-instructions/rubric.md` into the generated reviewer prompt and the upload's SKILL.md, stamps the upload with the rubric's hash, and builds a reproducible zip; `--check` reports drift and staleness. The upload itself stays manual — claude.ai gives no other way in — and its checklist, planted-error probes included, is `claude-ai/project-review/CHECKLIST.md`.
+
 ## The skills
 
 | Skill | What it does |
@@ -38,12 +42,13 @@ In December 2026 Google retired Gemini 4 Argon, and `agy` 1.6.1 no longer offers
 | `review-plan` | One round of review on a plan before any code is written |
 | `review-design` | One round of review on the look of a changed page, from screenshots; then the live page opens for the user |
 | `review-loop` | Code review by the other agent, fixes, and repeat while the findings keep falling; then a commit |
+| `review-instructions` | One round of review on instruction files — a CLAUDE.md or AGENTS.md, a skill prompt — as instructions, not diffs |
 | `save-review` | The reviewer writes its findings to `.local/review.md` for another agent |
 | `apply-review` | The builder fixes the findings it agrees with and asks the user about the rest |
 | `land` | Checks, commit, take in the default branch, push, pull request, squash-merge; only when the user calls it by name |
 | `ask-gemini` | Gemini watches a video, listens to audio or gives an independent second opinion; for Gmail, Drive and a Gemini Notebook, a prompt the user runs in Google's apps |
 
-`instructions/` holds the default sequence for any task that adds or changes behaviour: plan, plan review, the user's go-ahead, build and the project's checks, design review where a page changed, the user's feedback, the code review loop, commit. Shipping only when the user calls `land` by name: `/land` in Claude Code, `$land` in Codex. Claude Code's own `/ship` is a different command: it pushes, opens a pull request and watches it, but never merges.
+`instructions/` holds the default sequence for any task that adds or changes behaviour: plan, plan review, the user's go-ahead, build and the project's checks, design review where a page changed, the user's feedback, instructions review where instruction files changed, the code review loop, commit. Shipping only when the user calls `land` by name: `/land` in Claude Code, `$land` in Codex. Claude Code's own `/ship` is a different command: it pushes, opens a pull request and watches it, but never merges.
 
 What lets the review loop run unsupervised:
 
@@ -61,6 +66,8 @@ What lets the review loop run unsupervised:
 ```
 
 This copies each skill to `~/.agents/skills/<name>`, which Codex reads, links it from `~/.claude/skills/<name>`, which Claude Code reads, and adds the instruction block to `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`. Run it again after changing anything here. `./install.sh --check` reports each installed skill and instruction block as current, changed or missing, and notes when a CLI differs from the version `tests/live.sh` last passed on. `./install.sh --uninstall` removes exactly what it installed.
+
+`claude-ai/project-review` is the one artifact the installer cannot manage. `./install.sh --zip` rebuilds its `SKILL.md` and `claude-ai/project-review.zip` from the shared rubric — the same bytes every time, so the build is checkable — and uploading the zip at claude.ai/customize/plugins stays a manual step, with the checklist in that folder. `--check` fails when a generated file drifts from the rubric and notes when the zip is missing or older than what it should hold; what claude.ai actually has, only the re-upload fixes.
 
 Every installed copy carries a marker that names the commit it came from. The installer refuses to replace a same-name skill it didn't create, and removes only marked copies. A skill that was renamed or dropped is listed in `retired_skills` at the top of `install.sh`: installing and uninstalling remove its marked copy, and `--check` reports one left behind as stale. Edit the source here and reinstall; edits made to installed copies are overwritten. A script that several skills use, such as the reviewer runner, is a symlink here and becomes a file of its own in each installed copy.
 
@@ -99,6 +106,7 @@ Working files go in `.local/` in the project. The scripts add `.local/` to the r
 - The stream shows every file Gemini opened, with its path, and a file it didn't open fails the run.
 - `GEMINI_TIMEOUT`, 480 seconds by default, is the deadline. `agy`'s own `--print-timeout` ends 30 seconds sooner, so a slow answer comes back marked as cut off. Each run leaves a record beside its answer: the model, seconds, status, tokens and conversation.
 - The models are two pins at the top of `ask.sh`, one for each job, and both are `gemini-4-carbon-medium`. Carbon is the replacement Google names for Gemini 4 Argon, which it retired in December 2026. `GEMINI_MODEL` overrides the pins with any model that `agy models` lists. In one test, a minute of video with sound took about 8,000 input tokens.
+- `--review` is the fallback-review job of the Degrade honestly ladder: a review skill composes the brief — what is under review and its own rubric — and passes the files under review, screenshots included, since Gemini reads images. Same walls, same record and logging, and like every job it runs only at the user's ok.
 - Second opinions ran at high effort on Argon, but Carbon at high effort doesn't fit the deadline. Given a four-line brief on `agy` 1.6.1, it made eleven web searches and hadn't answered when `agy`'s limit cut it off after seven and a half minutes. At medium effort it answered the same brief in two minutes, with three searches, and so did Neon at high effort.
 - Gemini reads video at about one frame a second. On `agy` 1.4.12 no setting changed that. On 1.6.1 the model itself passes a frame rate and a time range to its file reader: in the tests it read each clip at one frame a second, and in some runs went over the clip or a part of it again at five or ten.
 - The skill doesn't rely on those higher rates yet, and the media prompt still tells Gemini that it sees one frame a second. A prompt that mentioned higher rates was tried on 1.6.1. Of its three runs on a 12-second clip, one took 73 seconds over seven reads, and one asked for a range that starts at the clip's end, which Google rejects as empty media, so the run ended in an error. With the prompt as it is, three runs of three answered within 20 seconds.

@@ -38,6 +38,25 @@ if ! validation="$(env -u SUPERSET_TERMINAL_ID -u SUPERSET_TAB_ID -u SUPERSET_PA
 fi
 echo "ok - claude plugin validate skills"
 
+# The rubric lives once; its spliced copies, the stamp and the platform's
+# limits on the claude.ai upload hold.
+rubric=skills/review-instructions/rubric.md
+upload=claude-ai/project-review/SKILL.md
+for spliced in skills/review-instructions/reviewer-prompt.md "$upload"; do
+  awk '/^<!-- rubric:start -->$/ { take = 1; next } /^<!-- rubric:end -->$/ { take = 0 } take' "$spliced" \
+    | cmp -s - "$rubric" || fail "$spliced's rubric block differs from $rubric; run ./install.sh --zip"
+done
+grep -qF "rubric $(shasum "$rubric" | cut -c1-12) " "$upload" \
+  || fail "$upload's stamp is not the rubric's hash; run ./install.sh --zip"
+[ "$(wc -l < "$upload")" -lt 500 ] || fail "$upload has reached claude.ai's 500-line cap"
+name="$(sed -n 's/^name: //p' "$upload")"
+[ "$name" = project-review ] || fail "$upload names '$name', not its folder"
+description="$(sed -n 's/^description: //p' "$upload")"
+{ [ -n "$description" ] && [ "${#description}" -le 1024 ]; } \
+  || fail "$upload's description is empty or over 1,024 characters"
+case "$description" in *"review loop"*) ;; *) fail "$upload's description lost the trigger phrase 'review loop'" ;; esac
+echo "ok - the rubric's spliced copies, the stamp and project-review's limits"
+
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 tmp="$(cd "$tmp" && pwd -P)"
@@ -433,6 +452,15 @@ GEMINI_MODEL=another-model ask --media "${brief[@]}" talk.m4a
 has agy.1 --model another-model || fail "ask.sh GEMINI_MODEL"
 echo "ok - ask.sh, second opinion and GEMINI_MODEL"
 
+review_model="$(sed -n 's/^review_model=//p' "$here/skills/ask-gemini/scripts/ask.sh")"
+[ -n "$review_model" ] || fail "ask.sh pins no model for reviews"
+ask --review "${brief[@]}" clips/a/clip.mp4
+has agy.1 --model "$review_model" || fail "ask.sh --review model"
+case "$(prompt_of agy.1)" in "$(head -n 1 "$here/skills/ask-gemini/review-prompt.md")"*"- clip.mp4"*"## The brief"*) ;;
+  *) fail "the review prompt lacks its instructions, the file or the brief" ;; esac
+jq -e '.job == "review"' "$ask_record" > /dev/null || fail "the run record doesn't name the review job"
+echo "ok - ask.sh, review"
+
 echo OLD > "$answer"
 if STUB_SKIP_OPEN=talk.m4a ask --media "${brief[@]}" clips/a/clip.mp4 talk.m4a 2> "$tmp/stderr"; then
   fail "ask.sh kept an answer from a run that didn't open a file"
@@ -495,6 +523,10 @@ gemini_log --job gmail-drive --added no --corrections 0 > /dev/null
 line="$(tail -n 1 "$tmp/state/agentic-skills-library/ask-gemini.jsonl")"
 jq -e '.job == "gmail-drive" and .route == "app" and .added == false and .model == null' <<< "$line" > /dev/null \
   || fail "log.sh wrote $line for a hand-off"
+gemini_log --job review --added yes --corrections 1 --answer .local/gemini/answer.md > /dev/null
+line="$(tail -n 1 "$tmp/state/agentic-skills-library/ask-gemini.jsonl")"
+jq -e '.job == "review" and .route == "cli" and .added == true and .corrections == 1' <<< "$line" > /dev/null \
+  || fail "log.sh wrote $line for a review"
 for bad in "--job video --added yes --corrections 0" "--job media --added maybe --corrections 0" \
   "--job media --added yes --corrections x" "--job media --added yes"; do
   # shellcheck disable=SC2086 # each word is an argument
@@ -506,7 +538,8 @@ echo "ok - ask-gemini's log.sh"
 copy="$tmp/copy"
 home="$tmp/install-home"
 mkdir -p "$copy/research" "$home"
-cp -R "$here/install.sh" "$here/skills" "$here/instructions" "$copy/"
+cp -R "$here/install.sh" "$here/skills" "$here/instructions" "$here/claude-ai" "$copy/"
+rm -f "$copy/claude-ai/project-review.zip"
 printf 'claude 2.1.294\ncodex 0.160.1\n' > "$copy/research/verified-versions"
 git -C "$copy" init -q
 git -C "$copy" add -A
@@ -523,12 +556,42 @@ grep -qF "managed copy of $(git -C "$copy" rev-parse --short HEAD)" "$installed/
   || fail "the marker doesn't name the commit"
 [ "$(readlink "$home/.claude/skills/land")" = "$installed/land" ] || fail "no Claude Code link"
 grep -qF 'agentic-skills-library:start' "$home/.codex/AGENTS.md" || fail "no instruction block"
+
+# The zip builds reproducibly, holds what the folder holds, and its absence is a note, not a failure.
+installer --check > "$tmp/check.out" 2>&1 || fail "--check with no zip built: $(cat "$tmp/check.out")"
+grep -q '^note: claude-ai/project-review.zip is not built' "$tmp/check.out" || fail "--check doesn't note the missing zip"
+installer --zip > /dev/null 2>&1 || fail "--zip"
+[ -f "$copy/claude-ai/project-review.zip" ] || fail "--zip built no zip"
+unzip -p "$copy/claude-ai/project-review.zip" project-review/SKILL.md 2> /dev/null \
+  | cmp -s - "$copy/claude-ai/project-review/SKILL.md" || fail "the zip's SKILL.md differs from the folder's"
+cp "$copy/claude-ai/project-review.zip" "$tmp/zip-first"
+installer --zip > /dev/null 2>&1 || fail "a second --zip"
+cmp -s "$tmp/zip-first" "$copy/claude-ai/project-review.zip" || fail "two --zip builds differ byte for byte"
+
 installer --check > "$tmp/check.out" 2>&1 || fail "--check right after install: $(cat "$tmp/check.out")"
-[ "$(grep -c ': current$' "$tmp/check.out")" = 9 ] || fail "--check doesn't report all seven skills and both blocks current"
+[ "$(grep -c ': current$' "$tmp/check.out")" = 11 ] || fail "--check doesn't report all eight skills, the rubric and both blocks current"
 if grep -q '^note:' "$tmp/check.out"; then fail "--check notes a version that matches"; fi
 STUB_CODEX_VERSION=0.999.0 installer --check > "$tmp/check.out" 2>&1 || true
 grep -q '^note: codex is 0.999.0, but the skills were last verified on 0.160.1' "$tmp/check.out" \
   || fail "--check doesn't note a new Codex version"
+
+# A rubric edit shows as drift until --zip refreshes both spliced copies and the stamp.
+echo '- A planted extra rule.' >> "$copy/skills/review-instructions/rubric.md"
+if installer --check > "$tmp/check.out" 2>&1; then fail "--check passes a rubric newer than its spliced copies"; fi
+grep -q '^rubric in review-instructions and project-review: changed' "$tmp/check.out" \
+  || fail "--check misses the drifted rubric"
+installer --zip > /dev/null 2>&1 || fail "--zip after a rubric edit"
+grep -qF -- '- A planted extra rule.' "$copy/skills/review-instructions/reviewer-prompt.md" \
+  || fail "--zip didn't refresh the reviewer prompt"
+grep -qF "rubric $(shasum "$copy/skills/review-instructions/rubric.md" | cut -c1-12) " \
+  "$copy/claude-ai/project-review/SKILL.md" || fail "--zip didn't restamp project-review"
+installer > /dev/null 2>&1 || fail "reinstall after --zip"
+installer --check > "$tmp/check.out" 2>&1 || fail "--check after --zip and reinstall: $(cat "$tmp/check.out")"
+# A hand edit inside a spliced block is drift too, and --zip repairs it.
+perl -pi -e 's/^- A planted extra rule\.$/- A hand-edited rule./' "$copy/claude-ai/project-review/SKILL.md"
+if installer --check > /dev/null 2>&1; then fail "--check passes a hand-edited rubric block"; fi
+installer --zip > /dev/null 2>&1 || fail "--zip over a hand-edited block"
+installer --check > /dev/null 2>&1 || fail "--check after repairing the hand edit"
 
 echo 'edited' >> "$installed/review-loop/reviewer-prompt.md"
 chmod -x "$installed/review-plan/scripts/reviewer.sh"

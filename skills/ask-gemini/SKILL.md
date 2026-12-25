@@ -3,7 +3,7 @@ name: ask-gemini
 description: Have Gemini watch a video, listen to audio or give an independent second opinion on a decision that is costly to reverse, or write the user a prompt for searching Gmail and Drive or asking a Gemini Notebook. Use when the user asks for Gemini, or agrees when you offer it, since every run sends files to Google.
 ---
 
-Gemini takes the jobs Claude and Codex can't do, or shouldn't judge alone; planning, coding and reviews stay with them. For video and audio, and for second opinions, it runs headless through `agy`, the Antigravity CLI, on the user's Google AI Pro plan. For Gmail, Drive and a Gemini Notebook, it runs in Google's own apps, so you write the prompt and the user runs it.
+Gemini takes the jobs Claude and Codex can't do, or shouldn't judge alone; planning, coding and reviews stay with them, except that a review skill may fall back to Gemini when the harness that should review can't run (the README's "Degrade honestly" ladder). For video and audio, for second opinions and for those fallback reviews, it runs headless through `agy`, the Antigravity CLI, on the user's Google AI Pro plan. For Gmail, Drive and a Gemini Notebook, it runs in Google's own apps, so you write the prompt and the user runs it.
 
 Use this skill only when the user asks for Gemini, or agrees when you offer it: every run sends the brief and its files to Google. Offer it when a task needs a video or audio file understood, or before a decision that would be costly to reverse.
 
@@ -16,10 +16,10 @@ Give each job a short name, such as `squat-depth` or `queue-choice`. Its files g
 `ask.sh` copies the files into a throwaway folder and runs Gemini there. Gemini can read those copies and search the web, and nothing else: every write, command, URL fetch and MCP call is denied, and so is any read of the repository, your notes or the user's files. Run it from the project, in the foreground with a 10-minute timeout; it stops Gemini after eight minutes. It needs the network: if you are Codex and your sandbox has no network access, run it outside the sandbox.
 
 ```
-${CLAUDE_SKILL_DIR}/scripts/ask.sh <--media|--second-opinion> .local/gemini/<name>-brief.md .local/gemini/<name>.md [file ...]
+${CLAUDE_SKILL_DIR}/scripts/ask.sh <--media|--second-opinion|--review> .local/gemini/<name>-brief.md .local/gemini/<name>.md [file ...]
 ```
 
-It writes the answer only when Gemini opened every file and answered. When it fails, tell the user what it printed, such as `agy` not being signed in, the Gemini allowance being used up, a model `agy` no longer offers, the deadline, or a file Gemini didn't open, and stop. Don't rerun on another model unless the user asks, and never pass off another model's answer as Gemini's. When it warns that the answer was cut off, say so as you report it.
+It writes the answer only when Gemini opened every file and answered. When it fails, tell the user what it printed, such as `agy` not being signed in, the Gemini allowance being used up, a model `agy` no longer offers, the deadline, or a file Gemini didn't open, and stop — except on a `--review` run, where you report the failure in one line and walk on down the calling skill's ladder instead. Don't rerun on another model unless the user asks, and never pass off another model's answer as Gemini's. When it warns that the answer was cut off, say so as you report it.
 
 ## Video and audio
 
@@ -41,6 +41,10 @@ It writes the answer only when Gemini opened every file and answered. When it fa
 3. Run `ask.sh --second-opinion` with the brief, the answer and the files.
 4. Show the user both recommendations side by side: where they agree, where they differ and why, and anything Gemini raised that you had missed. The user decides.
 
+## A fallback review
+
+`--review` exists for the review skills: when the harness that should review can't run, they keep the review in another model family by composing a brief — what is under review and their own rubric — and passing the files under review, which for a design review are the screenshots. Each of those skills says exactly what to send. Like every job, it needs the user's ok first, because the files go to Google, and it is logged like every job. Don't use it to have Gemini review work when the other harness can run.
+
 ## Gmail and Drive, and a Gemini Notebook
 
 Gemini reaches Gmail, Drive and the user's notebooks only in Google's apps, so the user runs these: Gmail and Drive searches in the standalone Gemini app, not in the Gmail or Drive sidebar, and Notebook questions in the notebook.
@@ -56,7 +60,7 @@ Gemini reaches Gmail, Drive and the user's notebooks only in Google's apps, so t
 When a job is done, log it, so that after a month the log shows whether Gemini finds what Claude and Codex miss:
 
 ```
-${CLAUDE_SKILL_DIR}/scripts/log.sh --job <media|second-opinion|gmail-drive|notebook> --added <yes|no> --corrections <n> --answer .local/gemini/<name>.md
+${CLAUDE_SKILL_DIR}/scripts/log.sh --job <media|second-opinion|review|gmail-drive|notebook> --added <yes|no> --corrections <n> --answer .local/gemini/<name>.md
 ```
 
-`--added` says whether Gemini gave you something you didn't have: for video or audio, findings you could use; for a second opinion, a point you had missed. `--corrections` counts its claims that you or the user had to correct; each contradicted row counts as one.
+`--added` says whether Gemini gave you something you didn't have: for video or audio, findings you could use; for a second opinion or a review, a point you had missed. `--corrections` counts its claims that you or the user had to correct; each contradicted row counts as one.

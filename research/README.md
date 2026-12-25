@@ -18,6 +18,7 @@ research/
 | Cycle | Question | Outcome |
 |---|---|---|
 | [2026-10-07 cross-agent review landscape](2026-10-07-cross-agent-review-landscape/report.md) | What do comparable libraries, the CLIs' built-in review commands, standards and studies do, and what should this library borrow? | Design confirmed. Sixteen improvements in the report, twenty-one items in the [plan](2026-10-07-cross-agent-review-landscape/plan.md); 1.1 to 1.3, 2.1 to 2.7, 3.1 to 3.3, 4.1 to 4.4, 5.1 and 5.2 done, and 4.5 dropped, on 8 and 9 October 2026; 1.4 evaluated on 9 October and dropped on 12 October 2026. |
+| [2026-12-25 cross-harness review](2026-12-25-cross-harness-review/brief.md) | Where the second harness can't run — a claude.ai project, a loop whose counterpart CLI fails — what review is still honest, and how is it labelled? | Focused cycle folded into a build at the user's direction, no report: the Degrade honestly ladder with Gemini as a second cross-family reviewer (`ask.sh --review`), fallback rungs in every review skill, `review-instructions` as a fourth review target, and `project-review`, a claude.ai upload sharing one rubric through `./install.sh --zip`. Items 8 and 9 of the [plan](2026-12-25-cross-harness-review/plan.md) stay open for hands-on claude.ai checks. |
 
 ## Running a cycle
 

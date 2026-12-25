@@ -11,6 +11,8 @@ The user asking for this skill is permission to commit when the loop ends clean,
 
 If the user asked for the review at maximum strength, put `REVIEWER_STRENGTH=max` in front of every `reviewer.sh` and `refute.sh` command below. The reviewer then runs on the strongest model and effort its harness offers.
 
+If a `reviewer.sh` or `refute.sh` launch fails or writes nothing — `refute.sh` reports "the refute run failed" yet still exits cleanly and keeps every finding, so treat that report as a failed launch too — retry it once with your own CLI's name in place of the other agent's and `REVIEWER_MODEL` set to a model that is not the one you are running on — from Claude Code, `opus` unless you are on Opus, then `sonnet`; from Codex, another model `codex` offers. That is rung 2 of the review ladder (README, "Degrade honestly"): keep it for the rest of the loop and name it in the summary. Gemini is not used in the loop: each of its runs needs the user's ok, which a loop that asks nothing can't get, and it returns no findings the schemas can parse. If the retry also fails, the loop ends: go to "Finish".
+
 ## Before the first round
 
 1. Run the project's checks (see `AGENTS.md`) and fix any failure.
@@ -41,7 +43,7 @@ Every finding gets one entry under "Findings", kept for the whole loop:
    ${CLAUDE_SKILL_DIR}/scripts/reviewer.sh --run-checks --schema ${CLAUDE_SKILL_DIR}/findings.schema.json <codex|claude> ${CLAUDE_SKILL_DIR}/reviewer-prompt.md .local/review-round-N.json
    ```
 
-   Run it in the foreground with a 10-minute timeout and wait for it. The script stops a reviewer that runs past eight minutes, so it returns in time. If the reviewer can't run or writes nothing, the loop ends: go to "Finish". Don't review your own work instead.
+   Run it in the foreground with a 10-minute timeout and wait for it. The script stops a reviewer that runs past eight minutes, so it returns in time. If the reviewer can't run or writes nothing, retry once on your own CLI as the fallback above says; if that fails too, the loop ends: go to "Finish". Don't review your own work instead.
 
 3. Run `state.sh` again. If the fingerprint changed, the reviewer, or a check it ran, changed the work, and the loop ends: go to "Finish".
 4. Read `.local/review-round-N.json`. If its `verdict` is `PASS` and it lists no findings, the loop ends clean: go to "Finish".
@@ -106,6 +108,7 @@ If the loop stopped for any other reason, don't commit. Leave the work as it is.
 Either way, summarise for the user:
 
 - how the loop ended, named as one of: clean, count rose, round cap, diff budget, reviewer failed, reviewer changed the work, or snapshot failed; after how many rounds; and the accepted count for each round;
+- the rung the reviews ran at, in one line, whenever any launch fell back from the other harness (README, "Degrade honestly");
 - what you fixed;
 - the findings still open or deferred, each with the simpler design you would use;
 - the findings you rejected or disputed, and why, including those the refute step disproved;

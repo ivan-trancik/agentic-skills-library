@@ -32,7 +32,10 @@ If the user asked for the review at maximum strength, put `REVIEWER_STRENGTH=max
    ${CLAUDE_SKILL_DIR}/scripts/reviewer.sh <codex|claude> ${CLAUDE_SKILL_DIR}/reviewer-prompt.md .local/design-review.md .local/design/canary.png .local/design/desktop.png ...
    ```
 
-   If the reviewer can't run or writes nothing, tell the user, and go on to step 7 to show them the page unreviewed.
+   If the reviewer can't run or writes nothing, walk down the review ladder (README, "Degrade honestly"), and in step 8 start with one line naming the reviewer that ran instead:
+   - Gemini, another model family, at the user's ok, since the screenshots go to Google. Write `.local/gemini/design-review-brief.md` — the content of `.local/design-context.md`, the list from `shots.txt` of what each image shows, and this skill's must-fix bar — then run `${CLAUDE_SKILL_DIR}/../ask-gemini/scripts/ask.sh --review .local/gemini/design-review-brief.md .local/design-review.md .local/design/a11y.txt <every image shots.txt lists except canary.png>` from the ask-gemini skill installed beside this one, and log the job as that skill says; `a11y.txt` rides along because the must-fix bar includes what the audit found. Skip step 5: `ask.sh` itself fails the run unless Gemini opened every image, which is what the canary proves for the other reviewers.
+   - Your own CLI in a fresh context: the step-4 command with your own CLI's name and `REVIEWER_MODEL` set to a model that is not the one you are running on — from Claude Code, `opus` unless you are on Opus, then `sonnet`; from Codex, another model `codex` offers — or your own model only when no other is available to you. Both runners read the screenshots.
+   - If nothing ran, tell the user, and go on to step 7 to show them the page unreviewed.
 5. Check that the reviewer saw the images:
 
    ```

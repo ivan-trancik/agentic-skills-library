@@ -7,7 +7,7 @@ Have the other coding agent review the page you changed, from screenshots, then 
 
 `${CLAUDE_SKILL_DIR}` in the commands below stands for this skill's folder, the one that holds this file.
 
-If the user asked for the review at maximum strength, put `REVIEWER_STRENGTH=max` in front of the `reviewer.sh` command below. The reviewer then runs on the strongest model and effort its harness offers.
+Put `REVIEWER_STRENGTH=max` in front of the `reviewer.sh` command below, so the review starts on the strongest model and effort the reviewer's harness offers; `REVIEWER_STRENGTH=default` runs the harness's own settings, which only the user's ask or the ladder's model step calls for.
 
 1. Start the app the way `AGENTS.md` says, and make sure it shows realistic data. It has to keep running after your turn ends, so that the user can try the page. In a Superset workspace, which sets `$SUPERSET_WORKSPACE_ID`, run it in a terminal of the workspace: the terminal outlives your turn, and the user can watch its log. There `./.superset/run.sh` starts the app on the workspace's own port. Note the `terminalId` the first command prints; the second shows the terminal's screen, with the address the app serves:
 
@@ -32,9 +32,10 @@ If the user asked for the review at maximum strength, put `REVIEWER_STRENGTH=max
    ${CLAUDE_SKILL_DIR}/scripts/reviewer.sh <codex|claude> ${CLAUDE_SKILL_DIR}/reviewer-prompt.md .local/design-review.md .local/design/canary.png .local/design/desktop.png ...
    ```
 
-   If the reviewer can't run or writes nothing, walk down the review ladder (README, "Degrade honestly"), and in step 8 start with one line naming the reviewer that ran instead:
+   If the reviewer can't run or writes nothing, walk down the review ladder (README, "Degrade honestly") — effort first, then model, then harness — and in step 8 start with one line naming the step that ran instead:
+   - The same reviewer again at `REVIEWER_EFFORT=medium`, then once more at `REVIEWER_STRENGTH=default REVIEWER_MODEL= REVIEWER_EFFORT=` — explicit, so a `max` in the environment doesn't keep the pins — on the harness's own configured model and effort.
    - Gemini, another model family, run without asking. Write `.local/gemini/design-review-brief.md` — the content of `.local/design-context.md`, the list from `shots.txt` of what each image shows, and this skill's must-fix bar — then run `${CLAUDE_SKILL_DIR}/../ask-gemini/scripts/ask.sh --review .local/gemini/design-review-brief.md .local/design-review.md .local/design/a11y.txt <every image shots.txt lists except canary.png>` from the ask-gemini skill installed beside this one, and log the job as that skill says; `a11y.txt` rides along because the must-fix bar includes what the audit found. Skip step 5: `ask.sh` itself fails the run unless Gemini opened every image, which is what the canary proves for the other reviewers.
-   - Your own CLI in a fresh context: the step-4 command with your own CLI's name and `REVIEWER_MODEL` set to a model that is not the one you are running on — from Claude Code, `opus` unless you are on Opus, then `sonnet`; from Codex, another model `codex` offers — or your own model only when no other is available to you. Both runners read the screenshots.
+   - Your own CLI in a fresh context: the step-4 command with your own CLI's name, at `REVIEWER_STRENGTH=max` with `REVIEWER_MODEL` set to the strongest model your account offers that is not the one you are running on — from Claude Code, `best` unless that is what you are on, then `opus`, then `sonnet`; from Codex, the strongest other model `codex` offers — then that model at `REVIEWER_EFFORT=medium`, and your own model only when no other is available to you. Both runners read the screenshots.
    - If nothing ran, tell the user, and go on to step 7 to show them the page unreviewed.
 5. Check that the reviewer saw the images:
 
@@ -51,7 +52,7 @@ If the user asked for the review at maximum strength, put `REVIEWER_STRENGTH=max
    ```
 
    Superset can open the pane only while the workspace is on screen; if the command fails, the user opens the URL from your reply instead. Elsewhere, `open -g <url>` opens it in the default browser.
-8. Give the user the URL of each page you changed, how to reach each state the task is about that needs a click, what you fixed, and the reviewer's suggestions and any findings you didn't take. Then stop and wait for the user's feedback.
+8. Start with one line naming what ran whenever the review ran below the top — a ladder step, or a Codex run whose `.run.json` says `deadline: true`, meaning it answered at medium effort after the cutoff. Then give the user the URL of each page you changed, how to reach each state the task is about that needs a click, what you fixed, and the reviewer's suggestions and any findings you didn't take. Then stop and wait for the user's feedback.
 9. Leave the app running while the user tries the page and you make the changes they ask for. Once they are done with the design, stop it. In Superset, close its terminal:
 
    ```

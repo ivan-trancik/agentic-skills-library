@@ -9,9 +9,9 @@ The user asking for this skill is permission to commit when the loop ends clean,
 
 `${CLAUDE_SKILL_DIR}` in the commands below stands for this skill's folder, the one that holds this file. Run every command from the repository root.
 
-If the user asked for the review at maximum strength, put `REVIEWER_STRENGTH=max` in front of every `reviewer.sh` and `refute.sh` command below. The reviewer then runs on the strongest model and effort its harness offers.
+Put `REVIEWER_STRENGTH=max` in front of every `reviewer.sh` and `refute.sh` command below, so each review starts on the strongest model and effort the reviewer's harness offers; `REVIEWER_STRENGTH=default` runs the harness's own settings, which only the user's ask or the ladder's model step calls for.
 
-If a `reviewer.sh` or `refute.sh` launch fails or writes nothing — `refute.sh` reports "the refute run failed" yet still exits cleanly and keeps every finding, so treat that report as a failed launch too — retry it once with your own CLI's name in place of the other agent's and `REVIEWER_MODEL` set to a model that is not the one you are running on — from Claude Code, `opus` unless you are on Opus, then `sonnet`; from Codex, another model `codex` offers. That is rung 2 of the review ladder (README, "Degrade honestly"): keep it for the rest of the loop and name it in the summary. Gemini is not used in the loop: it returns no findings the schemas can parse. If the retry also fails, the loop ends: go to "Finish".
+If a `reviewer.sh` or `refute.sh` launch fails or writes nothing — `refute.sh` reports "the refute run failed" yet still exits cleanly and keeps every finding, so treat that report as a failed launch too — degrade in the ladder's order (README, "Degrade honestly"), effort first, then model, then harness: retry it at `REVIEWER_EFFORT=medium`, then at `REVIEWER_STRENGTH=default REVIEWER_MODEL= REVIEWER_EFFORT=` — explicit, so a `max` in the environment doesn't keep the pins — then with your own CLI's name in place of the other agent's, at `REVIEWER_STRENGTH=max` with `REVIEWER_MODEL` set to the strongest model your account offers that is not the one you are running on (from Claude Code, `best` unless that is what you are on, then `opus`, then `sonnet`; from Codex, the strongest other model `codex` offers), then that model at `REVIEWER_EFFORT=medium`, then your own model. Whatever step ran, keep it for the rest of the loop and name it in the summary. Gemini is not used in the loop: it returns no findings the schemas can parse. If every retry fails, the loop ends: go to "Finish".
 
 ## Before the first round
 
@@ -43,7 +43,7 @@ Every finding gets one entry under "Findings", kept for the whole loop:
    ${CLAUDE_SKILL_DIR}/scripts/reviewer.sh --run-checks --schema ${CLAUDE_SKILL_DIR}/findings.schema.json <codex|claude> ${CLAUDE_SKILL_DIR}/reviewer-prompt.md .local/review-round-N.json
    ```
 
-   Run it in the foreground with a 10-minute timeout and wait for it. The script stops a reviewer that runs past eight minutes, so it returns in time. If the reviewer can't run or writes nothing, retry once on your own CLI as the fallback above says; if that fails too, the loop ends: go to "Finish". Don't review your own work instead.
+   Run it in the foreground with a 10-minute timeout and wait for it. The script stops a reviewer that runs past eight minutes, so it returns in time. If the reviewer can't run or writes nothing, walk the ordered retries the fallback above gives; only when they are exhausted does the loop end: go to "Finish". Don't review your own work instead.
 
 3. Run `state.sh` again. If the fingerprint changed, the reviewer, or a check it ran, changed the work, and the loop ends: go to "Finish".
 4. Read `.local/review-round-N.json`. If its `verdict` is `PASS` and it lists no findings, the loop ends clean: go to "Finish".
@@ -108,7 +108,7 @@ If the loop stopped for any other reason, don't commit. Leave the work as it is.
 Either way, summarise for the user:
 
 - how the loop ended, named as one of: clean, count rose, round cap, diff budget, reviewer failed, reviewer changed the work, or snapshot failed; after how many rounds; and the accepted count for each round;
-- the rung the reviews ran at, in one line, whenever any launch fell back from the other harness (README, "Degrade honestly");
+- the step the reviews ran at, in one line, whenever any launch ran below the top: a fallback step, or a Codex run whose record says `deadline: true`, which answered at medium effort after the cutoff (README, "Degrade honestly");
 - what you fixed;
 - the findings still open or deferred, each with the simpler design you would use;
 - the findings you rejected or disputed, and why, including those the refute step disproved;

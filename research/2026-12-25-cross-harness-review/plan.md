@@ -8,9 +8,10 @@ Status boxes: `[ ]` open, `[x]` done, `[-]` dropped, with the reason next to it.
 
 | Question | Decision |
 |---|---|
-| Ladder order (user, 25 Dec) | Cross-family first and as long as possible: the other CLI, then Gemini through a new `ask.sh --review` job at the user's ok; only then the builder's own CLI on another model, then on its own model. Fallbacks go into every review skill, not only the new one. |
+| Ladder order (user, 25 Dec) | Cross-family first and as long as possible: the other CLI, then Gemini through a new `ask.sh --review` job; only then the builder's own CLI on another model, then on its own model. Fallbacks go into every review skill, not only the new one. |
+| Per-run consent (user, 25 Dec, after the build) | None for files going to OpenAI, Anthropic or Google — "we're always using cloud LLMs". The Gemini rung runs without asking; ask-gemini's other jobs stay offer-first as a judgment about the job, not the data. |
 | Gemini plumbing | A third `ask.sh` job, `--review`, with its own prompt and model pin — the second-opinion prompt is decision-framed and would contradict a must-fix review brief. Logged like every job; `--added`/`--corrections` tell after a month whether the rung earns its place. |
-| The loop | `review-loop` falls back to the own-CLI rungs only: Gemini needs the user's ok per run, which a loop that asks nothing can't get, and returns no schema'd findings. |
+| The loop | `review-loop` falls back to the own-CLI rungs only: `ask.sh` returns no findings its schemas can parse. Revisit if `agy` gains schema output. |
 | Rung labels (Codex finding 2) | Fallback launches always set `REVIEWER_MODEL` explicitly, so the label can't lie; left unset, the runner inherits the user's configured model. |
 | Fresh thread on claude.ai (finding 1) | `project-review` stops in a used thread and asks for a fresh one. No labelled continue: a used thread would be rung 4, which is never presented as a review. |
 | Knowledge files (finding 3) | `project-review` reads each knowledge file's contents, not the list, and names any file it couldn't read in full. |

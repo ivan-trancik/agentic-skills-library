@@ -17,7 +17,7 @@ If the user asked for the review at maximum strength, put `REVIEWER_STRENGTH=max
    ```
 
 3. If the reviewer can't run or writes nothing, walk down the review ladder (README, "Degrade honestly"), one rung at a time, and remember the rung that ran:
-   - Gemini, another model family. Offer it to the user first, since the files go to Google; skip to the next rung if they decline or `agy` isn't signed in. On their ok, write `.local/gemini/instructions-brief.md` — the content of `.local/instructions-under-review.md`, then the whole of `${CLAUDE_SKILL_DIR}/rubric.md` — and run, from the ask-gemini skill installed beside this one, with the files under review as the files; log the job as that skill says:
+   - Gemini, another model family. Run it without asking — the user has settled that work files may go to the major model vendors' clouds — and skip to the next rung if `agy` isn't signed in or the run fails. Write `.local/gemini/instructions-brief.md` — the content of `.local/instructions-under-review.md`, then the whole of `${CLAUDE_SKILL_DIR}/rubric.md` — and run, from the ask-gemini skill installed beside this one, with the files under review as the files; log the job as that skill says:
 
      ```
      ${CLAUDE_SKILL_DIR}/../ask-gemini/scripts/ask.sh --review .local/gemini/instructions-brief.md .local/instructions-review.md <file ...>

@@ -57,6 +57,36 @@ description="$(sed -n 's/^description: //p' "$upload")"
 case "$description" in *"review loop"*) ;; *) fail "$upload's description lost the trigger phrase 'review loop'" ;; esac
 echo "ok - the rubric's spliced copies, the stamp and project-review's limits"
 
+# The upload chooses its route by the session's tools (the 2026-12-28 cycle):
+# the platform claims that kept it at rung 3 stay gone, the routes stay in, and
+# the same-family rungs stay behind the user's leave, here and in every review skill.
+for gone in \
+  'there is no second model family here' \
+  'nothing on claude.ai can edit project settings' \
+  "This skill is for claude.ai, where that library can't run" \
+  'On claude.ai the strongest honest review is rung 3' \
+  'A cross-family review needs the library on the Mac'; do
+  if grep -qF "$gone" "$upload"; then fail "$upload claims again: $gone"; fi
+done
+for want in \
+  '## Find the strongest reviewer you can reach' \
+  '===== END OF BUNDLE =====' \
+  'Reviewed at rung 1 of the review ladder' \
+  'Reviewed at rung 2 of the review ladder' \
+  'Reviewed at rung 3 of the review ladder'; do
+  grep -qF "$want" "$upload" || fail "$upload lost: $want"
+done
+gate='only when the user has allowed a same-family review'
+leave='the leave the user gave'
+for file in "$upload" skills/review-plan/SKILL.md skills/review-design/SKILL.md \
+  skills/review-instructions/SKILL.md skills/review-loop/SKILL.md; do
+  grep -qF "$gate" "$file" || fail "$file lost the same-family gate: $gate"
+  if [ "$file" != "$upload" ]; then
+    grep -qF "$leave" "$file" || fail "$file's rung line no longer names $leave"
+  fi
+done
+echo "ok - the upload's routes and the same-family gate"
+
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 tmp="$(cd "$tmp" && pwd -P)"

@@ -52,3 +52,7 @@ The checklist, on the MacBook: upload flow and plan gating (Q1), the two thread-
 
 ### 9 Roll out to both Macs `[ ]`
 After merge, on each machine: `git pull`, `./install.sh`, `./install.sh --zip`, and on whichever claude.ai account is used, the upload. The MacBook's uncommitted copy of the brief is superseded by this folder's.
+
+## Postscript, 28 December 2026
+
+The bridge's revisit trigger fired: a claude.ai project thread's own tools listed the user's MacBook and could start a Claude Code session on it, which makes the plumbing first-party. Item 8's open probes caught nothing because they were never run; the upload audited at rung 3 with the Mac linked. The new cycle, [2026-12-28 rung 1 from claude projects](../2026-12-28-rung-1-from-claude-projects/brief.md), reworks the upload and also supersedes two decisions above: the "Ladder order" and "Degradation order" rows describe 25 December, and since 28 December the same-family rungs — the builder's own CLI on another model, and its own model — run only when the user has allowed a same-family review.
